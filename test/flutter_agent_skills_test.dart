@@ -119,6 +119,58 @@ void main() {
       expect(File(p.join(dir.path, 'AGENTS.md')).existsSync(), isFalse);
     });
 
+    File skill() => File(
+        p.join(dir.path, '.claude', 'skills', skillNames.first, 'SKILL.md'));
+
+    test('keeps skill files the user edited, --force replaces with backup', () {
+      Installer(dir).install({AgentTarget.claude});
+      skill().writeAsStringSync('my own rules');
+
+      final rerun = Installer(dir).install({AgentTarget.claude});
+      expect(rerun.where((a) => a.startsWith('kept')), hasLength(1));
+      expect(skill().readAsStringSync(), 'my own rules');
+
+      Installer(dir, force: true).install({AgentTarget.claude});
+      expect(skill().readAsStringSync(), isNot('my own rules'));
+      expect(File('${skill().path}.bak').readAsStringSync(), 'my own rules');
+    });
+
+    test('upgrading from a version without a manifest backs files up', () {
+      Installer(dir).install({AgentTarget.claude});
+      File(p.join(dir.path, '.claude', '.flutter_agent_skills.json'))
+          .deleteSync();
+      skill().writeAsStringSync('old bundled text');
+
+      final actions = Installer(dir).install({AgentTarget.claude});
+      expect(actions.any((a) => a.contains('saved as .bak')), isTrue);
+      expect(
+          File('${skill().path}.bak').readAsStringSync(), 'old bundled text');
+    });
+
+    test('uninstall removes only what init added', () {
+      final settings = File(p.join(dir.path, '.claude', 'settings.json'))
+        ..createSync(recursive: true)
+        ..writeAsStringSync('{"permissions": {"allow": ["Bash(ls)"]}}');
+      Installer(dir).install(AgentTarget.values.toSet());
+      final edited = File(
+          p.join(dir.path, '.claude', 'skills', skillNames.last, 'SKILL.md'))
+        ..writeAsStringSync('mine');
+
+      Installer(dir).uninstall();
+
+      expect(File(p.join(dir.path, 'CLAUDE.md')).readAsStringSync(),
+          '# Existing notes\n');
+      expect(File(p.join(dir.path, 'AGENTS.md')).existsSync(), isFalse);
+      expect(skill().existsSync(), isFalse);
+      expect(edited.readAsStringSync(), 'mine', reason: 'edited file kept');
+      expect(settings.readAsStringSync(), isNot(contains('check --hook')));
+      expect(settings.readAsStringSync(), contains('Bash(ls)'));
+      expect(
+          File(p.join(dir.path, '.claude', '.flutter_agent_skills.json'))
+              .existsSync(),
+          isFalse);
+    });
+
     test('fails without pubspec', () {
       File(p.join(dir.path, 'pubspec.yaml')).deleteSync();
       expect(

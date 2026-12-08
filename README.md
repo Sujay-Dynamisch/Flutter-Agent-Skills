@@ -77,6 +77,8 @@ The `fas` shortcut needs the pub cache `bin` folder on your `PATH` (Windows: `%L
 | `-d, --dir` | Project directory (default: current directory) |
 | `--dry-run` | Preview changes without writing files |
 | `--no-hooks` | Skip the dependency-guard hook in `.claude/settings.json` |
+| `--force` | Replace skill files you edited (your copy is saved as `.bak`) |
+| `uninstall` | Remove everything `init` added; keeps skill files you edited (`--force` removes them too, `--dry-run` previews) |
 | `check <name>...` | Check packages on pub.dev (`--pubspec` checks all dependencies; exits 1 if any don't exist) |
 | `list` | Print the bundled skills |
 | `--version` | Print the installed version |
