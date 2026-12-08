@@ -2,7 +2,13 @@
 library;
 
 export 'src/installer.dart'
-    show AgentTarget, Installer, skillNames, upsertBlock;
+    show
+        AgentTarget,
+        Installer,
+        fingerprint,
+        removeBlock,
+        skillNames,
+        upsertBlock;
 export 'src/hook.dart' show handlePreToolUse;
 export 'src/profile.dart' show ProjectProfile;
 export 'src/pub_check.dart'
@@ -15,4 +21,4 @@ export 'src/pub_check.dart'
         packagesFromPubspecText;
 
 /// The version of this package.
-const packageVersion = '0.2.0';
+const packageVersion = '0.3.0';

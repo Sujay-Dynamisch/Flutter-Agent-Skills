@@ -10,9 +10,10 @@ Flutter-aware skills and rules for AI coding agents.
 Usage: fas <command> [options]
 
 Commands:
-  init    Install skills, project rules and the dependency-check hook
-  check   Check packages on pub.dev before adding them (fas check <name>...)
-  list    List bundled skills
+  init       Install skills, project rules and the dependency-check hook
+  check      Check packages on pub.dev before adding them (fas check <name>...)
+  list       List bundled skills
+  uninstall  Remove everything init added (keeps files you edited)
 
 Run "fas <command> --help" for options.''';
 
@@ -30,6 +31,16 @@ Future<void> main(List<String> args) async {
         defaultsTo: true,
         help:
             'Add the Claude Code hook that checks new dependencies on pub.dev.')
+    ..addFlag('force',
+        negatable: false,
+        help: 'Replace skill files you edited (your version is saved as .bak).')
+    ..addFlag('help', abbr: 'h', negatable: false);
+  final uninstall = ArgParser()
+    ..addOption('dir', abbr: 'd', defaultsTo: '.', help: 'Project directory.')
+    ..addFlag('dry-run',
+        negatable: false, help: 'Show changes without writing.')
+    ..addFlag('force',
+        negatable: false, help: 'Also remove skill files you edited.')
     ..addFlag('help', abbr: 'h', negatable: false);
   final check = ArgParser()
     ..addFlag('pubspec',
@@ -42,6 +53,7 @@ Future<void> main(List<String> args) async {
     ..addCommand('init', init)
     ..addCommand('check', check)
     ..addCommand('list')
+    ..addCommand('uninstall', uninstall)
     ..addFlag('version', negatable: false)
     ..addFlag('help', abbr: 'h', negatable: false);
 
@@ -64,16 +76,21 @@ Future<void> main(List<String> args) async {
           .map((n) => AgentTarget.values.byName(n))
           .toSet();
       final dryRun = cmd['dry-run'] as bool;
-      try {
-        final actions = Installer(Directory(cmd['dir'] as String),
-                dryRun: dryRun, installHooks: cmd['hooks'] as bool)
-            .install(targets);
-        actions.forEach(stdout.writeln);
-        stdout.writeln(dryRun ? '\nDry run: nothing written.' : '\nDone.');
-      } on StateError catch (e) {
-        stderr.writeln(e.message);
-        exit(1);
-      }
+      _run(
+          dryRun,
+          () => Installer(Directory(cmd['dir'] as String),
+                  dryRun: dryRun,
+                  installHooks: cmd['hooks'] as bool,
+                  force: cmd['force'] as bool)
+              .install(targets));
+    case 'uninstall':
+      if (cmd!['help'] as bool) return stdout.writeln(uninstall.usage);
+      final dryRun = cmd['dry-run'] as bool;
+      _run(
+          dryRun,
+          () => Installer(Directory(cmd['dir'] as String),
+                  dryRun: dryRun, force: cmd['force'] as bool)
+              .uninstall());
     case 'check':
       if (cmd!['help'] as bool) return stdout.writeln(check.usage);
       final checker = PubChecker();
@@ -100,6 +117,50 @@ Future<void> main(List<String> args) async {
     default:
       stdout.writeln(_usage);
   }
+}
+
+/// Runs an install/uninstall, printing colored actions and a summary.
+void _run(bool dryRun, List<String> Function() action) {
+  final List<String> actions;
+  try {
+    actions = action();
+  } on StateError catch (e) {
+    stderr.writeln(_paint(e.message, _red));
+    exit(1);
+  }
+  final counts = <String, int>{};
+  for (final line in actions) {
+    final verb = line.split(' ').first;
+    counts[verb] = (counts[verb] ?? 0) + 1;
+    stdout.writeln(_paint(line, _colors[verb]));
+  }
+  final summary = counts.entries.map((e) => '${e.value} ${e.key}').join(' · ');
+  stdout.writeln('\n${summary.isEmpty ? 'Nothing to do' : summary}.');
+  if (dryRun) stdout.writeln(_paint('Dry run: nothing written.', _yellow));
+  if (counts.containsKey('kept')) {
+    stdout.writeln(_paint(
+        'Files you edited were kept. Use --force to replace them.', _yellow));
+  }
+}
+
+const _green = '32', _yellow = '33', _red = '31', _dim = '2';
+const _colors = {
+  'created': _green,
+  'updated': _green,
+  'removed': _green,
+  'unchanged': _dim,
+  'kept': _yellow,
+  'skipped': _yellow,
+};
+
+/// Colors [text] only on a terminal that supports it, honoring NO_COLOR.
+String _paint(String text, String? code) {
+  if (code == null ||
+      !stdout.supportsAnsiEscapes ||
+      Platform.environment.containsKey('NO_COLOR')) {
+    return text;
+  }
+  return '\x1B[${code}m$text\x1B[0m';
 }
 
 String _readPubspec() {
