@@ -21,4 +21,4 @@ export 'src/pub_check.dart'
         packagesFromPubspecText;
 
 /// The version of this package.
-const packageVersion = '0.3.0';
+const packageVersion = '0.3.1';

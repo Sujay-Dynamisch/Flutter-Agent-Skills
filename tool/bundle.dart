@@ -22,7 +22,10 @@ String generateBundle(String packageRoot) {
     ..writeln('const bundledFiles = <String, String>{');
   for (final k in keys) {
     String lit(String s) => jsonEncode(s).replaceAll(r'$', r'\$');
-    b.writeln('  ${lit(k)}: ${lit(files[k]!)},');
+    // Value on its own line, as `dart format` lays out long map entries.
+    b
+      ..writeln('  ${lit(k)}:')
+      ..writeln('      ${lit(files[k]!)},');
   }
   b.writeln('};');
   return b.toString();
