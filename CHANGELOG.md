@@ -1,3 +1,7 @@
+## 0.3.1
+
+- Generated bundle now matches `dart format`. No behavior changes.
+
 ## 0.3.0
 
 - **Your edits are safe:** `init` records what it installed in `.claude/.flutter_agent_skills.json` and no longer overwrites skill files you changed. `init --force` replaces them and saves your copy as `.bak`. Upgrading from 0.2.x backs up any skill file that differs before replacing it.
